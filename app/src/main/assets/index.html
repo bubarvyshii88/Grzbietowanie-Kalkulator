@@ -81,6 +81,10 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .hrow .num{font-weight:600}
 .histtot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:2px solid var(--fg);padding-top:12px}
 .histtot .v{font-size:22px;font-weight:600}
+.mw{display:flex;flex-direction:column;gap:4px}
+.mw .h{margin-top:10px;font-size:15px;font-weight:700}
+.mw .r{display:flex;justify-content:space-between;gap:12px;font-size:15px;color:var(--muted)}
+.mw .r .num{color:var(--fg);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .io{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .io button{background:var(--surface);color:var(--fg);border:1px solid var(--line);font-size:15px;padding:11px}
@@ -98,6 +102,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
       </div>
       <div id="histList"></div>
       <div class="histtot"><span class="lbl">Итог за месяц</span><span class="v num" id="histTot">0,00 zł</span></div>
+      <div class="mw" id="histW"></div>
     </div>
     <div class="io"><button id="exportBtn">Выгрузить в файл</button><button id="importBtn">Загрузить из файла</button></div>
     <p class="note">Выгрузка сохраняет всю историю в файл. Из него можно восстановить расчёты, например на новом телефоне.</p>
@@ -284,6 +289,23 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
       list.replaceChildren(frag);
     }
     $("histTot").textContent=fmt(r2(total))+" zł";
+    const mItems=all.filter(e=>e.date.slice(0,7)===histMonth);
+    const mw=$("histW");mw.replaceChildren();
+    const types=ORDER.filter(t=>mItems.some(e=>e.type===t));
+    if(types.length){
+      const head=document.createElement("div");head.className="lbl";head.style.marginTop="12px";head.textContent="Вес за месяц";mw.appendChild(head);
+      types.forEach(t=>{
+        const T=TYPES[t],items=mItems.filter(e=>e.type===t);
+        const h=document.createElement("div");h.className="h";h.textContent=T.name;mw.appendChild(h);
+        T.keys.forEach((k,i)=>{
+          const tot=r2(items.reduce((a,e)=>a+(Number(e[k])||0),0));
+          const r=document.createElement("div");r.className="r";
+          const a=document.createElement("span");a.textContent=T.labels[i];
+          const v=document.createElement("span");v.className="num";v.textContent=fmtW(tot);
+          r.append(a,v);mw.appendChild(r);
+        });
+      });
+    }
   }
   function showMain(){$("histView").hidden=true;$("mainView").hidden=false;$("histBtn").textContent="История"}
   function showHist(){histMonth=($("day").value||today()).slice(0,7);$("mainView").hidden=true;$("histView").hidden=false;$("histBtn").textContent="Назад";render()}
