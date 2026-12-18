@@ -91,7 +91,19 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 </style></head><body>
 
 <div class="wrap">
-  <div class="hdr"><h1>Kalkulator</h1><div style="display:flex;gap:8px"><button class="hbtn" id="themeBtn" aria-label="Тёмная тема">☾</button><button class="hbtn" id="histBtn">История</button></div></div>
+  <div class="hdr"><h1 style="display:flex;align-items:flex-end;gap:6px">Kalkulator<svg id="xmasTree" hidden width="32" height="38" viewBox="0 0 38 46" aria-hidden="true" style="flex:none;margin-bottom:-2px">
+<ellipse cx="19" cy="43" rx="17" ry="3.5" fill="#f2f6fa" stroke="#c9d6e2" stroke-width=".6"/>
+<rect x="17" y="35" width="4" height="6" fill="#7a4a2a"/>
+<path d="M19 20 L31 37 H7 Z" fill="#2f7d32"/>
+<path d="M19 13 L28 28 H10 Z" fill="#3a9140"/>
+<path d="M19 7 L25 20 H13 Z" fill="#46a34c"/>
+<path d="M10 28 Q14 26 16 28 Q19 26 22 28 Q25 26 28 28" fill="none" stroke="#f2f6fa" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M7 37 Q11 35 14 37 Q18 35 22 37 Q26 35 31 37" fill="none" stroke="#f2f6fa" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="15" cy="31" r="1.4" fill="#f2c84b"/><circle cx="24" cy="24" r="1.4" fill="#e0566b"/><circle cx="21" cy="33" r="1.4" fill="#5aa0e6"/>
+<path d="M15 8 Q19 -2 29 3 L23 8 Z" fill="#d9363e"/>
+<rect x="13" y="7" width="12" height="3.2" rx="1.6" fill="#f2f6fa"/>
+<circle cx="29.5" cy="3.5" r="2.2" fill="#f2f6fa"/>
+</svg></h1><div style="display:flex;gap:8px"><button class="hbtn" id="themeBtn" aria-label="Тёмная тема">☾</button><button class="hbtn" id="histBtn">История</button></div></div>
 
   <section class="view" id="histView" hidden aria-label="История">
     <div class="panel">
@@ -393,4 +405,29 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   note("");
   render();live();
 })();
-</script></body></html>
+</script>
+<canvas id="snow" hidden aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50"></canvas>
+<script>
+(function(){
+  var now=new Date(),y=now.getFullYear(),m=now.getMonth()+1,d=now.getDate();
+  var on=(y===2026&&m===12)||(y===2027&&m===1&&d<=15);
+  if(!on)return;
+  document.getElementById("xmasTree").removeAttribute("hidden");
+  var c=document.getElementById("snow");c.hidden=false;
+  var x=c.getContext("2d"),W=0,H=0,dpr=1,f=[];
+  var still=false;try{still=matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){}
+  function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+    var n=Math.min(90,Math.round(W*H/7000));while(f.length<n)f.push(mk(true));f.length=n}
+  function mk(any){return{x:Math.random()*W,y:any?Math.random()*H:-5,r:.8+Math.random()*2.2,s:.35+Math.random()*.9,p:Math.random()*6.3}}
+  window.addEventListener("resize",size);size();
+  function draw(t){
+    var dark=document.documentElement.getAttribute("data-theme")==="dark";
+    x.clearRect(0,0,W,H);x.fillStyle=dark?"rgba(255,255,255,.85)":"rgba(140,165,190,.75)";
+    for(var i=0;i<f.length;i++){var p=f[i];
+      if(!still){p.y+=p.s;p.x+=Math.sin(t/1300+p.p)*.35;if(p.y>H+5){var q=mk(false);p.x=q.x;p.y=q.y;p.r=q.r;p.s=q.s}}
+      x.beginPath();x.arc(p.x,p.y,p.r,0,6.2832);x.fill()}
+    if(!still)requestAnimationFrame(draw)}
+  requestAnimationFrame(draw);
+})();
+</script>
+</body></html>
