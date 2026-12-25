@@ -21,6 +21,11 @@
   --t1-bg:#183a1b; --t1-fg:#a9e0ac; --t2-bg:#3d3310; --t2-fg:#f2d77a; --t3-bg:#3e1a20; --t3-fg:#f3a9b4; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.gate{max-width:420px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:calc(24px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px))}
+.gate h1{font-size:24px}
+.gate p{margin:0;color:var(--muted);font-size:15px}
+.gate input{text-transform:uppercase;letter-spacing:.06em;font-size:20px}
+.gate .err{color:var(--accent);font-size:15px;min-height:1.4em}
 body{margin:0}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.4}
 .wrap{max-width:480px;margin:0 auto;padding-block:16px 40px;
@@ -90,7 +95,14 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .io button{background:var(--surface);color:var(--fg);border:1px solid var(--line);font-size:15px;padding:11px}
 </style></head><body>
 
-<div class="wrap">
+<section class="gate" id="gate" hidden>
+  <h1>Kalkulator</h1>
+  <p>Введите ключ доступа. Его нужно ввести только один раз.</p>
+  <input id="keyIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KG-XXXX-XXXX">
+  <button class="add" id="keyBtn" style="--accent:#2f7d32;--accent-fg:#fff">Войти</button>
+  <p class="err" id="keyErr"></p>
+</section>
+<div class="wrap" id="app" hidden>
   <div class="hdr"><h1 style="display:flex;align-items:flex-end;gap:6px">Kalkulator<svg id="xmasTree" hidden width="32" height="38" viewBox="0 0 38 46" aria-hidden="true" style="flex:none;margin-bottom:-2px">
 <ellipse cx="19" cy="43" rx="17" ry="3.5" fill="#f2f6fa" stroke="#c9d6e2" stroke-width=".6"/>
 <rect x="17" y="35" width="4" height="6" fill="#7a4a2a"/>
@@ -159,6 +171,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 
 <script>
 (function(){
+function startApp(){
   const $=id=>document.getElementById(id);
   const fmt=n=>n.toLocaleString("pl-PL",{minimumFractionDigits:2,maximumFractionDigits:2});
   const fmtW=n=>n.toLocaleString("pl-PL",{minimumFractionDigits:0,maximumFractionDigits:2});
@@ -171,15 +184,23 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
       calc:v=>{const pct=r2(v[1]/v[0]*100);const price=Math.min(r2((20-pct+17)/100),0.22);return{pct,money:r2(price*v[0])}}},
     tryb:{name:"Trybowanie",short:"Trybow.",keys:["noga","kosci"],labels:["Noga trybowana","Kosci"],ph:["120","10"],
       ok:v=>v[0]>=0&&v[1]>=0&&(v[0]>0||v[1]>0),
-      calc:v=>({pct:null,money:r2(v[0]*0.5)})},
+      calc:(v,d)=>{if(!isNew(d))return{pct:null,money:r2(v[0]*0.5)};
+        const P=share(v[0],v[0]+v[1]);if(P==null)return{pct:null,money:0};
+        const rate=Math.max(0,Math.min(53,50+Math.floor((P-7960)/100)))/100;
+        return{pct:P/100,money:r2(v[0]*rate),rate}}},
     indyk:{name:"Indyk",short:"Indyk",keys:["udo","kosci"],labels:["Udo z indyka","Kosci"],ph:["80","15"],
       ok:v=>v[0]>=0&&v[1]>=0&&(v[0]>0||v[1]>0),
-      calc:v=>({pct:null,money:r2((v[0]+v[1])*0.3)})}
+      calc:(v,d)=>{if(!isNew(d))return{pct:null,money:r2((v[0]+v[1])*0.3)};
+        const P=share(v[0],v[0]+v[1]);if(P==null)return{pct:null,money:0};
+        const rate=Math.max(0,Math.min(35,35+Math.floor((P-8660)/100)))/100;
+        return{pct:P/100,money:r2((v[0]+v[1])*rate),rate}}}
   };
   const ORDER=["grzb","tryb","indyk"];
+  function isNew(d){return String(d||"")>="2027-01-01"}
+  function share(meat,total){if(!(total>0))return null;return Math.floor(meat*10000/total+1e-7)}
   const typeOf=e=>TYPES[e.type]?e.type:"grzb";
   const vals=e=>TYPES[typeOf(e)].keys.map(k=>Number(e[k])||0);
-  const calcE=e=>TYPES[typeOf(e)].calc(vals(e));
+  const calcE=e=>TYPES[typeOf(e)].calc(vals(e),e.date);
 
   const pad=n=>String(n).padStart(2,"0");
   const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
@@ -200,7 +221,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
     $("l1").textContent=T.labels[0];$("l2").textContent=T.labels[1];
     $("f1").placeholder="";$("f2").placeholder="";
     $("f1").value="";$("f2").value="";
-    $("pctBox").style.visibility=t==="grzb"?"visible":"hidden";
+    $("pctBox").style.visibility="visible";
     live();
   }
   ORDER.forEach(k=>$("t-"+k).addEventListener("click",()=>{setType(k);$("f1").focus()}));
@@ -213,7 +234,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   function live(){
     const v=readInputs();const T=TYPES[cur];
     const ok=!isNaN(v[0])&&!isNaN(v[1])&&T.ok(v);
-    if(ok){const r=T.calc(v);$("pct").textContent=r.pct==null?"—":fmt(r.pct)+" %";$("money").textContent=fmt(r.money)+" zł"}
+    if(ok){const r=T.calc(v,$("day").value||today());$("pct").textContent=r.pct==null?"—":fmt(r.pct)+" %";$("money").textContent=fmt(r.money)+" zł"}
     else{$("pct").textContent="—";$("money").textContent="—"}
     $("add").disabled=!ok||!store;
   }
@@ -222,8 +243,9 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   function describe(e){
     const t=typeOf(e),T=TYPES[t],v=vals(e);
     if(t==="grzb")return "Cwiartka "+fmtW(v[0])+" · Grzbiet "+fmtW(v[1])+" · "+fmt(calcE(e).pct)+"%";
-    if(t==="tryb")return "Noga "+fmtW(v[0])+" · Kosci "+fmtW(v[1]);
-    return "Udo "+fmtW(v[0])+" · Kosci "+fmtW(v[1]);
+    const pc=calcE(e).pct,ps=pc==null?"":" · "+fmt(pc)+"%";
+    if(t==="tryb")return "Noga "+fmtW(v[0])+" · Kosci "+fmtW(v[1])+ps;
+    return "Udo "+fmtW(v[0])+" · Kosci "+fmtW(v[1])+ps;
   }
 
   function render(){
@@ -272,7 +294,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
     frag.appendChild(s);
     list.replaceChildren(frag);
   }
-  $("day").addEventListener("change",render);
+  $("day").addEventListener("change",()=>{render();live()});
 
   let histMonth=today().slice(0,7);
   const shiftMonth=(ym,d)=>{let y=+ym.slice(0,4),m=+ym.slice(5)+d;if(m<1){m=12;y--}if(m>12){m=1;y++}return y+"-"+pad(m)};
@@ -330,7 +352,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
     if(isNaN(v[0])||isNaN(v[1])||!T.ok(v)||!store)return;
     const e={type:cur,date:$("day").value||today(),ts:Date.now()};
     T.keys.forEach((k,i)=>e[k]=v[i]);
-    e.money=T.calc(v).money;
+    e.money=T.calc(v,e.date).money;
     $("add").disabled=true;
     try{await store.add(e);$("f1").value="";$("f2").value="";live();$("f1").focus()}
     catch(err){$("status").textContent="Не удалось сохранить: "+(err&&err.message||"ошибка")+". Попробуйте ещё раз.";live()}
@@ -404,6 +426,45 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   window.androidBack=function(){if(!$("histView").hidden){showMain();return true}return false};
   note("");
   render();live();
+}
+
+const ACT="kalk-access";
+function getAct(){let h="";try{h=Android.getAccess()||""}catch(_){}if(!h){try{h=localStorage.getItem(ACT)||""}catch(_){}}return h}
+function setAct(h){try{Android.setAccess(h)}catch(_){}try{if(h)localStorage.setItem(ACT,h);else localStorage.removeItem(ACT)}catch(_){}}
+function loadKeys(){
+  return new Promise(res=>{
+    const cb="__keys"+Date.now();let done=false;
+    const fin=v=>{if(done)return;done=true;try{delete window[cb]}catch(_){}res(v)};
+    window[cb]=t=>fin(t==null?null:(String(t).match(/[0-9a-f]{64}/g)||[]));
+    try{Android.fetchKeys(cb)}catch(_){fin(null)}
+    setTimeout(()=>fin(null),15000);
+  });
+}
+function hashKey(k){try{return Promise.resolve(Android.hashKey(k)||"")}catch(_){return Promise.resolve("")}}
+const gate=document.getElementById("gate"),app=document.getElementById("app");
+let started=false;
+function open(){gate.hidden=true;app.hidden=false;if(!started){started=true;startApp()}}
+function lock(msg){app.hidden=true;gate.hidden=false;document.getElementById("keyErr").textContent=msg||""}
+document.getElementById("keyBtn").addEventListener("click",async()=>{
+  const btn=document.getElementById("keyBtn"),err=document.getElementById("keyErr");
+  let k=document.getElementById("keyIn").value.toUpperCase().replace(/\s+/g,"").replace(/[–—]/g,"-");
+  if(/^KG[A-Z0-9]{8}$/.test(k))k="KG-"+k.slice(2,6)+"-"+k.slice(6);
+  if(!k){err.textContent="Введите ключ.";return}
+  btn.disabled=true;err.textContent="Проверяю…";
+  const list=await loadKeys();
+  if(!list){btn.disabled=false;err.textContent="Нет интернета. Для первого входа нужен интернет.";return}
+  const h=await hashKey(k);
+  btn.disabled=false;
+  if(h&&list.includes(h)){setAct(h);err.textContent="";open()}
+  else err.textContent="Неверный ключ. Проверьте его и попробуйте ещё раз.";
+});
+document.getElementById("keyIn").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("keyBtn").click()});
+(async()=>{
+  const saved=getAct();
+  if(saved)open();else lock("");
+  const list=await loadKeys();
+  if(list&&saved&&!list.includes(saved)){setAct("");lock("Доступ по этому ключу отключён.")}
+})();
 })();
 </script>
 <canvas id="snow" hidden aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50"></canvas>
