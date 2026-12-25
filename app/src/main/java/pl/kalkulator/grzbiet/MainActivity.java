@@ -14,6 +14,10 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -49,7 +53,81 @@ public class MainActivity extends Activity {
         return new File(getFilesDir(), "history.json");
     }
 
+    private static final String KEYS_URL = "https://bubarvyshii88.github.io/Kalkulator-Iphone/keys.txt";
+    private static final String KEY_SALT = "kalkulator-iphone-v1";
+
     private class Bridge {
+        @JavascriptInterface
+        public String hashKey(String key) {
+            try {
+                PBEKeySpec spec = new PBEKeySpec(key.toCharArray(), KEY_SALT.getBytes(StandardCharsets.UTF_8), 100000, 256);
+                byte[] h = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded();
+                StringBuilder sb = new StringBuilder();
+                for (byte b : h) sb.append(String.format("%02x", b));
+                return sb.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void fetchKeys(final String callback) {
+            if (callback == null || !callback.matches("__keys[0-9]+")) return;
+            new Thread(() -> {
+                String text = null;
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(KEYS_URL + "?t=" + System.currentTimeMillis()).openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(8000);
+                    c.setUseCaches(false);
+                    c.setRequestProperty("Cache-Control", "no-cache");
+                    if (c.getResponseCode() == 200) {
+                        StringBuilder sb = new StringBuilder();
+                        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+                        }
+                        text = sb.toString();
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                final String arg = text == null ? "null" : JSONObject.quote(text);
+                runOnUiThread(() -> web.evaluateJavascript("window." + callback + "&&window." + callback + "(" + arg + ")", null));
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String getAccess() {
+            synchronized (fileLock) {
+                File f = new File(getFilesDir(), "access.txt");
+                if (!f.exists()) return "";
+                try (FileInputStream in = new FileInputStream(f)) {
+                    byte[] buf = new byte[(int) f.length()];
+                    int off = 0;
+                    while (off < buf.length) { int n = in.read(buf, off, buf.length - off); if (n < 0) break; off += n; }
+                    return new String(buf, 0, off, StandardCharsets.UTF_8).trim();
+                } catch (Exception e) {
+                    return "";
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public void setAccess(String h) {
+            synchronized (fileLock) {
+                File f = new File(getFilesDir(), "access.txt");
+                if (h == null || h.isEmpty()) { f.delete(); return; }
+                try (FileOutputStream out = new FileOutputStream(f)) {
+                    out.write(h.getBytes(StandardCharsets.UTF_8));
+                    out.getFD().sync();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
         @JavascriptInterface
         public boolean isSystemDark() {
             int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
